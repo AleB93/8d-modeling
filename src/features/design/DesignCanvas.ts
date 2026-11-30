@@ -223,7 +223,7 @@ export class DesignCanvas {
   /** Display nodes on visible floors. */
   private visibleNodes(): SNode[] {
     this.layout();
-    return Object.values(this.disp).filter((n) => this.store.onCanvas(n.layer));
+    return Object.values(this.disp).filter((n) => this.store.onCanvas(n.layer) && !this.store.hiddenByJourney(n.id));
   }
 
   /** Topmost node at a world point. Active layer wins; zones only hit on their border/title. */
@@ -254,7 +254,7 @@ export class DesignCanvas {
     const s = this.store.scene, D = this.disp;
     for (const e of Object.values(s.edges)) {
       const a = D[e.from], b = D[e.to];
-      if (!a || !b || !this.store.onCanvas(a.layer) || !this.store.onCanvas(b.layer)) continue;
+      if (!a || !b || !this.store.onCanvas(a.layer) || !this.store.onCanvas(b.layer) || this.store.hiddenByJourney(e.id)) continue;
       const [x1, y1, x2, y2] = edgeEnds(a, b);
       if (distToSeg(wx, wy, x1, y1, x2, y2) < tol) return e;
     }
@@ -630,7 +630,7 @@ export class DesignCanvas {
     const sel = this.store.selection;
     this.drawPages();
 
-    // a shown journey takes over dimming: everything off its path fades, whatever the layer
+    // a shown journey takes over dimming: everything off its path is hidden (or fades, with "show others")
     const J = this.store.activeJourney;
     // while recording, keep every box readable: you need to see what to click next
     const rec = !!this.store.recording;
@@ -638,11 +638,12 @@ export class DesignCanvas {
     const jEdges = J && !rec ? journeyEdges(J) : null;
     const dimNode = (n: SNode) => !rec && (jNodes ? !jNodes.has(n.id) : !this.store.inFocus(n.layer));
 
-    const nodes = Object.values(D);
+    const hid = (id: string) => this.store.hiddenByJourney(id);
+    const nodes = Object.values(D).filter((n) => !hid(n.id));
     for (const n of nodes) if (n.kind === 'zone' && vis.has(n.layer) && inView(n)) this.drawNode(n, dimNode(n));
     for (const e of Object.values(s.edges)) {
       const a = D[e.from], b = D[e.to];
-      if (!a || !b || !vis.has(a.layer) || !vis.has(b.layer)) continue;
+      if (!a || !b || !vis.has(a.layer) || !vis.has(b.layer) || hid(e.id)) continue;
       this.drawEdge(e, a, b, !rec && (jEdges ? !jEdges.has(e.id) : !this.store.inFocus(a.layer) && !this.store.inFocus(b.layer)), sel.has(e.id));
     }
     for (const n of nodes) if (n.kind !== 'zone' && vis.has(n.layer) && inView(n)) this.drawNode(n, dimNode(n));

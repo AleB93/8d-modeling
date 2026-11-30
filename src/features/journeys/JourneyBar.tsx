@@ -9,7 +9,7 @@ export function JourneyBar(props: { ver: () => number; playing: () => boolean; p
     const j = store.activeJourney, v = store.journey;
     if (!j || !v) return null;
     const st = v.step >= 0 ? j.steps[v.step] : undefined;
-    return { j, step: v.step, n: j.steps.length, hop: st ? stepText(store.scene, st) : '', note: st?.note ?? '', rec: store.recording?.id === j.id };
+    return { j, step: v.step, n: j.steps.length, hop: st ? stepText(store.scene, st) : '', note: st?.note ?? '', rec: store.recording?.id === j.id, others: store.journeyOthers };
   });
   return (
     <Show when={info()}>
@@ -26,6 +26,10 @@ export function JourneyBar(props: { ver: () => number; playing: () => boolean; p
           </span>
           <button class="icon" disabled={i().step >= i().n - 1} onClick={() => props.step(1)} title="Next step (])"><Icon name="next" /></button>
           <button class="icon" disabled={!i().n} onClick={props.play} title={props.playing() ? 'Pause' : 'Play step by step'}><Icon name={props.playing() ? 'pause' : 'play'} /></button>
+          <button class="icon" classList={{ on: i().others }} disabled={i().rec} onClick={() => store.setJourneyOthers(!i().others)}
+            title={i().others ? 'Hide boxes and arrows off this journey' : 'Show the rest of the diagram (faded)'}>
+            <Icon name={i().others ? 'eye' : 'eyeOff'} />
+          </button>
           <button class="icon" onClick={props.close} title="Hide journey (Esc)"><Icon name="close" /></button>
         </div>
       )}

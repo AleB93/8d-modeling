@@ -100,6 +100,8 @@ h4 { margin: 6px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing
 .page.open .layer.folder .chev { transform: rotate(90deg); }
 .layer.folder button:disabled { opacity: 0.5; cursor: default; }
 .layer.floor { padding-left: 18px; }
+.layers.compact .layer { height: 26px; font-size: 12px; }
+.layers.compact .layer.all { margin-bottom: 0; }
 .layer .acts { display: none; }
 .layer:hover .acts { display: flex; }
 .layer:hover .count { display: none; }
@@ -201,6 +203,7 @@ button.jdot { cursor: pointer; margin: 0 6px; }
 .journeybar .jnote { color: var(--muted); }
 .journeybar .icon { width: 32px; height: 32px; }
 .journeybar .icon:disabled { opacity: 0.3; }
+.journeybar .icon.on { color: var(--jc); }
 .journeying .hint { display: none; }
 
 @media (max-width: 900px) {

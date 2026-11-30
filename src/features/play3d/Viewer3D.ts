@@ -438,7 +438,7 @@ export class Viewer3D {
     const groups = new Map<NodeKind, SNode[]>(MESH_KINDS.map((k) => [k, []]));
     const bb = new THREE.Box3();
     for (const n of Object.values(sc.nodes)) {
-      if (!this.visibleLayers.has(n.layer)) continue;
+      if (!this.visibleLayers.has(n.layer) || this.store.hiddenByJourney(n.id)) continue;
       groups.get(n.kind)?.push(n);
       const y = this.nodeBase(n);
       bb.expandByPoint(v3.set(this.nx(n) * S, y, n.y * S));
@@ -525,7 +525,7 @@ export class Viewer3D {
     const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
     for (const e of Object.values(sc.edges)) {
       const a = sc.nodes[e.from], b = sc.nodes[e.to];
-      if (!a || !b || !this.visibleLayers.has(a.layer) || !this.visibleLayers.has(b.layer)) continue;
+      if (!a || !b || !this.visibleLayers.has(a.layer) || !this.visibleLayers.has(b.layer) || this.store.hiddenByJourney(e.id)) continue;
       p0.set((this.nx(a) + a.w / 2) * S, this.nodeBase(a) + a.height * S * 0.5, (a.y + a.h / 2) * S);
       p1.set((this.nx(b) + b.w / 2) * S, this.nodeBase(b) + b.height * S * 0.5, (b.y + b.h / 2) * S);
       const d = p0.distanceTo(p1);
@@ -704,7 +704,7 @@ export class Viewer3D {
     };
 
     for (const n of Object.values(sc.nodes)) {
-      if (!this.visibleLayers.has(n.layer)) continue;
+      if (!this.visibleLayers.has(n.layer) || this.store.hiddenByJourney(n.id)) continue;
       const base = this.nodeBase(n);
       const sel = this.store.selection.has(n.id);
       if (n.kind === 'zone') {

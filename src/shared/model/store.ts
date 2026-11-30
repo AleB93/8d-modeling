@@ -1,5 +1,5 @@
 import { emptyScene, Journey, Scene, SNode } from './types';
-import { findPath, journeyEnd, pruneJourneys, stepsToEdge } from '../../features/journeys/journeys';
+import { findPath, journeyEnd, journeyNodes, pruneJourneys, stepsToEdge } from '../../features/journeys/journeys';
 import { layerPages, pageLayers, pageOfLayer, pagesOf } from './pages';
 
 type Listener = () => void;
@@ -31,6 +31,9 @@ export class Store {
   journey: { id: string; step: number } | null = null;
   /** Journey being recorded by clicking boxes; `from` = first clicked node while it has no steps yet. */
   recording: { id: string; from: string | null } | null = null;
+  /** While a journey is shown, boxes and arrows off its path are hidden unless this is on. View state. */
+  journeyOthers = false;
+  private jKeep: Set<string> | null | undefined;
   private past: string[] = [];
   private future: string[] = [];
   private lastKey = '';
@@ -49,6 +52,7 @@ export class Store {
 
   emit() {
     this.canvasLayers = null;
+    this.jKeep = undefined;
     for (const f of this.ls) f();
   }
 
@@ -265,8 +269,33 @@ export class Store {
     if (!otherPage && next?.id === this.journey?.id && next?.step === this.journey?.step) return;
     if (otherPage) this.activeLayer = n!.layer;
     this.journey = next;
+    if (!next) this.journeyOthers = false; // the next journey starts focused again
     if (this.recording && this.recording.id !== next?.id) this.recording = null;
     this.emit();
+  }
+
+  /** Show (true) or hide (false) the boxes and arrows that aren't on the shown journey. */
+  setJourneyOthers(on: boolean) {
+    if (this.journeyOthers === on) return;
+    this.journeyOthers = on;
+    this.emit();
+  }
+
+  /** Node and edge ids the shown journey keeps on screen, or null when nothing is hidden. */
+  journeyKeep(): Set<string> | null {
+    if (this.jKeep === undefined) {
+      const j = this.activeJourney;
+      this.jKeep = j && !this.recording && !this.journeyOthers
+        ? new Set([...journeyNodes(this.scene, j), ...j.steps.map((st) => st.edge)])
+        : null;
+    }
+    return this.jKeep;
+  }
+
+  /** True if a node or edge is hidden because a journey is shown without the rest of the diagram. */
+  hiddenByJourney(id: string) {
+    const k = this.journeyKeep();
+    return !!k && !k.has(id);
   }
 
   startRecording(id: string) {

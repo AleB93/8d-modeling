@@ -274,6 +274,24 @@ describe('selection and layers', () => {
 });
 
 describe('journeys', () => {
+  it('a shown journey hides everything off its path until journeyOthers is on', () => {
+    const { st, a, b, c, d, ab, bc } = setup();
+    st.update((s) => { s.journeys[0].steps.push({ edge: ab.id }); });
+    expect(st.hiddenByJourney(c.id)).toBe(false); // no journey on screen
+    st.setJourney('j1');
+    expect([a.id, b.id, ab.id].map((id) => st.hiddenByJourney(id))).toEqual([false, false, false]);
+    expect([c.id, d.id, bc.id].map((id) => st.hiddenByJourney(id))).toEqual([true, true, true]);
+    st.setJourneyOthers(true);
+    expect(st.hiddenByJourney(c.id)).toBe(false);
+    st.setJourneyOthers(false);
+    st.startRecording('j1'); // recording shows every box: you need to see what to click next
+    expect(st.hiddenByJourney(c.id)).toBe(false);
+    st.stopRecording();
+    st.setJourneyOthers(true);
+    st.setJourney(null);
+    expect(st.journeyOthers).toBe(false); // the next journey starts focused again
+  });
+
   it('journeyById / activeJourney', () => {
     const { st } = setup();
     expect(st.journeyById(null)).toBeUndefined();

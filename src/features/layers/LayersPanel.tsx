@@ -4,6 +4,11 @@ import { addPage, deletePage, ensurePages, layerPages, pagesOf } from '../../sha
 import { Layer, uid } from '../../shared/model/types';
 import { Icon } from '../../shared/ui/icons';
 
+const COMPACT_KEY = '8dm.layersCompact';
+function readCompact() {
+  try { return localStorage.getItem(COMPACT_KEY) === '1'; } catch { return false; }
+}
+
 // Pages are folders; each holds its own floors (top of the list = top floor in 3D).
 // The open page (the active layer's page) is the one the 2D editor shows.
 
@@ -33,11 +38,21 @@ export function LayersPanel(props: { ver: () => number; toast: (m: string) => vo
   }), { defer: true }));
   const [renaming, setRenaming] = createSignal<string | null>(null);
   const [closed, setClosed] = createSignal<Set<string>>(new Set());
-  const isOpen = (id: string) => id === page() || !closed().has(id);
+  // compact: every page folds to one row (the open page too) and rows get tighter; pages expand one by one
+  const [compact, setCompactSig] = createSignal(readCompact());
+  const [expanded, setExpanded] = createSignal<Set<string>>(new Set());
+  const setCompact = (on: boolean) => {
+    setCompactSig(on);
+    setExpanded(new Set<string>());
+    setClosed(new Set<string>());
+    try { localStorage.setItem(COMPACT_KEY, on ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
+  const isOpen = (id: string) => (compact() ? expanded().has(id) : id === page() || !closed().has(id));
   const toggle = (id: string) => {
-    const c = new Set(closed());
+    const [get, set] = compact() ? [expanded, setExpanded] : [closed, setClosed];
+    const c = new Set(get());
     if (c.has(id)) c.delete(id); else c.add(id);
-    setClosed(c);
+    set(c);
   };
 
   const addFloor = (pageId = store.activePage) => {
@@ -98,9 +113,12 @@ export function LayersPanel(props: { ver: () => number; toast: (m: string) => vo
   );
 
   return (
-    <aside class="layers panel" ref={host}>
+    <aside class="layers panel" classList={{ compact: compact() }} ref={host}>
       <h3>
         <Icon name="layers" size={16} /> Layers
+        <button class="icon sm" title={compact() ? 'Expand pages' : 'Compact: fold every page to one row'} onClick={() => setCompact(!compact())}>
+          <Icon name={compact() ? 'expand' : 'compact'} size={16} />
+        </button>
         <button class="icon sm" title="New page: a separate diagram, shown next to the others in 3D" onClick={newPage}><Icon name="folderPlus" size={16} /></button>
         <button class="icon sm" title="Add floor on top of this page" onClick={() => addFloor()}><Icon name="plus" size={16} /></button>
       </h3>
@@ -114,7 +132,7 @@ export function LayersPanel(props: { ver: () => number; toast: (m: string) => vo
           <div class="page" classList={{ open: isOpen(t.p.id) }}>
             <div class="layer folder" classList={{ current: page() === t.p.id }} data-page={t.p.id}
               title={page() === t.p.id ? 'Show this page' : 'Open this page'} onClick={() => { store.openPage(t.p.id); props.onPage?.(t.p.id); }}>
-              <button class="icon sm" title={isOpen(t.p.id) ? 'Collapse' : 'Expand'} disabled={page() === t.p.id}
+              <button class="icon sm" title={isOpen(t.p.id) ? 'Collapse' : 'Expand'} disabled={!compact() && page() === t.p.id}
                 onClick={(e) => { e.stopPropagation(); toggle(t.p.id); }}>
                 <span class="chev"><Icon name="chevron" size={14} /></span>
               </button>
@@ -152,7 +170,7 @@ export function LayersPanel(props: { ver: () => number; toast: (m: string) => vo
           </div>
         )}
       </For>
-      <p class="muted small">Each page is its own diagram; 3D shows them side by side. Top of a page = top floor.</p>
+      <Show when={!compact()}><p class="muted small">Each page is its own diagram; 3D shows them side by side. Top of a page = top floor.</p></Show>
     </aside>
   );
 }
