@@ -9,6 +9,7 @@ import { download, idbGet, idbSet, validateScene } from '../features/persistence
 import { decodeShare, shareUrl, ShareView } from '../features/share/share';
 import { emptyScene, Scene, SIM_KINDS, Stop } from '../shared/model/types';
 import { STEP_MS } from '../features/journeys/journeys';
+import { autoLayout } from '../shared/model/layout';
 import { Icon } from '../shared/ui/icons';
 import type { AgentUI } from '../features/agent/tools';
 import { registerWebMCP, WebMCPStatus } from '../features/agent/webmcp';
@@ -324,6 +325,17 @@ export default function App() {
     }
   }
 
+  // ---------- tidy up ----------
+  /** Auto-layout the open page (one undo step); both views use the same positions. */
+  function tidyLayout() {
+    const page = store.activePage;
+    const before = JSON.stringify(store.scene);
+    store.transact((s) => autoLayout(s, { page }));
+    if (JSON.stringify(store.scene) === before) return toastMsg('Already tidy');
+    if (mode() === 'play') viewer?.overview(900, page); else design.fit(page);
+    toastMsg('Tidied up this page (Ctrl+Z to undo)');
+  }
+
   // ---------- keyboard ----------
   const onKey = (e: KeyboardEvent) => {
     if (isTyping(e.target) || busy()) return;
@@ -333,6 +345,7 @@ export default function App() {
       return;
     }
     if (e.key === '?') { setHelp((h) => !h); return; }
+    if (e.code === 'KeyF' && e.altKey && e.shiftKey && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); tidyLayout(); return; }
     if (e.key.toLowerCase() === 'o' && !(e.metaKey || e.ctrlKey || e.altKey)) { setOutline((v) => !v); return; }
     if (e.key === 'Escape' && outline()) { setOutline(false); return; }
     if (e.key === 'Escape' && agentHint()) { markWebMCPHintSeen(); setAgentHint(false); return; }
@@ -499,6 +512,8 @@ export default function App() {
           <button class="icon" onClick={() => design.zoomAt(innerWidth / 2, innerHeight / 2, 1 / 1.2)} title="Zoom out"><Icon name="minus" /></button>
           <button class="icon" onClick={() => design.fit()} title="Fit (Shift+1)"><Icon name="fit" /></button>
           <button class="icon" onClick={() => design.zoomAt(innerWidth / 2, innerHeight / 2, 1.2)} title="Zoom in"><Icon name="plus" /></button>
+          <span class="sep" />
+          <button class="icon" onClick={tidyLayout} title="Tidy up this page: auto-arrange its boxes (Alt+Shift+F)"><Icon name="tidy" /></button>
         </div>
         <div class="hint">Tab → 3D · double-click to label · drag from a node with <b>A</b> to connect</div>
       </Show>
@@ -510,6 +525,7 @@ export default function App() {
         <TourPanel ver={ver} go={goStop} present={startPresent} capture={captureStop} />
         <div class="zoombar panel">
           <button class="icon" onClick={() => viewer?.overview()} title="Overview: show everything (Shift+1)"><Icon name="fit" /></button>
+          <button class="icon" onClick={tidyLayout} title="Tidy up this page: auto-arrange its boxes (Alt+Shift+F)"><Icon name="tidy" /></button>
         </div>
         <div class="hint">Drag to orbit · right-drag to pan · drag a node to move it · Alt+drag to change height · double-click to focus</div>
       </Show>

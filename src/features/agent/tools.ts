@@ -484,18 +484,25 @@ export function createTools(store: Store, ui: AgentUI): ToolDef[] {
     {
       name: 'modeling8d_auto_layout',
       title: 'Auto-layout',
-      description: 'Arrange nodes neatly: request flow goes top→bottom by dependency depth, each floor forms its own block. Optionally only some floors.',
-      inputSchema: { type: 'object', properties: { layers: { type: 'array', items: { type: 'string' } } } },
-      execute: guard(({ layers }: { layers?: string[] }) => {
+      description: 'Tidy up a messy diagram (2D and 3D share positions, so both views change): request flow goes top→bottom by dependency depth, rows are ordered to minimise crossing arrows, each floor forms its own block, and zones keep their boxes and are resized around them. `page` limits it to one page (name, id or 1-based number); `layers` to some floors of the open page. One undo step.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          page: { type: ['string', 'number'], description: 'Only this page. Default: every page.' },
+          layers: { type: 'array', items: { type: 'string' }, description: 'Only these floors (names on the open page, or ids).' },
+        },
+      },
+      execute: guard(({ page, layers }: { page?: string | number; layers?: string[] }) => {
         const find = (r: string) => {
           const l = findLayer(store, store.scene, r);
           if (!l) throw new ToolError(`No layer "${r}"`);
           return l.id;
         };
         const only = layers?.length ? new Set(layers.map(find)) : undefined;
-        store.transact((s) => autoLayout(s, only));
+        const p = page != null && page !== '' ? resolvePage(store.scene, page) : undefined;
+        store.transact((s) => autoLayout(s, { page: p?.id, layers: only }));
         ui.fit();
-        return { ok: true };
+        return { ok: true, pages: p ? [p.name] : pagesOf(store.scene).map((x) => x.name) };
       }),
     },
     {

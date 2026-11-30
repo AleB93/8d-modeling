@@ -122,8 +122,9 @@ describe('page-aware tools', () => {
   it('lays out each page on its own', async () => {
     await twoPages();
     autoLayout(store.scene);
-    const mid = (label: string) => { const n = Object.values(store.scene.nodes).find((x) => x.label === label)!; return n.y + n.h / 2; };
-    expect(mid('Web')).toBe(mid('Events')); // both pages start at the top
+    const top = (...labels: string[]) => Math.min(...Object.values(store.scene.nodes).filter((x) => labels.includes(x.label)).map((n) => n.y));
+    // both pages start at the top
+    for (const t of [top('Web', 'API'), top('Events', 'Warehouse')]) expect(t).toBeGreaterThanOrEqual(0), expect(t).toBeLessThanOrEqual(10);
   });
 });
 

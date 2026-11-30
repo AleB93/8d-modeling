@@ -317,17 +317,15 @@ describe('modeling8d_auto_layout / autoLayout', () => {
     await seedChain();
     await call('update', { updates: [{ target: 'DB', layer: 'Data' }] });
     const r = await call('auto_layout');
-    expect(r).toEqual({ ok: true });
+    expect(r).toEqual({ ok: true, pages: ['Page 1'] });
     expect(ui.fit).toHaveBeenCalledTimes(1);
     const web = nodeByLabel('Web'), api = nodeByLabel('API'), db = nodeByLabel('DB'), cache = nodeByLabel('Cache');
-    // top floor (Data) is laid out first, at y≈0
-    expect(db.y).toBe(Math.round((170 - 40 - db.h) / 2));
+    // top floor (Data) is laid out first, centred on x = 0
     expect(db.x).toBe(-db.w / 2);
-    // Ground floor starts after Data's single row + gap
-    const base = 170 + 120;
-    expect(web.y).toBe(base + Math.round((170 - 40 - web.h) / 2));
-    expect(api.y).toBe(base + 170 + Math.round((170 - 40 - api.h) / 2));
-    expect(cache.y).toBe(base + 2 * 170 + Math.round((170 - 40 - cache.h) / 2));
+    // Ground floor below it, one row per depth
+    expect(db.y + db.h).toBeLessThan(web.y);
+    expect(api.y - web.y).toBeGreaterThanOrEqual(170 - 10);
+    expect(cache.y).toBeGreaterThan(api.y);
     expect(store.canUndo).toBe(true);
   });
 
@@ -335,7 +333,8 @@ describe('modeling8d_auto_layout / autoLayout', () => {
     await seedChain();
     await call('update', { updates: [{ target: 'DB', layer: 'Data', x: 999, y: 999 }, { target: 'Web', x: 555, y: 555 }] });
     await call('auto_layout', { layers: ['data'] });
-    expect(nodeByLabel('DB')).toMatchObject({ x: -65, y: 10 });
+    expect(nodeByLabel('DB')).toMatchObject({ x: -65 });
+    expect(nodeByLabel('DB').y).not.toBe(999);
     expect(nodeByLabel('Web')).toMatchObject({ x: 555, y: 555 });
     await call('auto_layout', { layers: [] }); // empty list = every floor
     expect(nodeByLabel('Web').x).not.toBe(555);
@@ -359,14 +358,21 @@ describe('modeling8d_auto_layout / autoLayout', () => {
       makeEdge(a.id, zone.id), makeEdge(a.id, 'n_missing'), // ignored
     ];
     for (const e of edges) s.edges[e.id] = e;
+    const zoneBefore = { x: zone.x, y: zone.y };
     autoLayout(s);
-    // A, B, C are sources (rank 0), X/Y are stuck in a cycle (rank 1)
-    expect([b, c, a].map((n) => n.x)).toEqual([-230 - 80, -80, 230 - 80]);
+    // A, B, C are sources (same row, current left-to-right order kept); the X⇄Y cycle is broken at Y→X
     expect(a.y).toBe(b.y);
-    expect(x.y).toBe(a.y + 170);
-    expect([x.x, y.x]).toEqual([-115 - 80, 115 - 80]);
-    expect(zone).toMatchObject({ x: 7, y: 7 });
-    expect(text).toMatchObject({ x: 8, y: 8 });
+    expect(b.x).toBeLessThan(c.x);
+    expect(c.x).toBeLessThan(a.x);
+    expect(y.y).toBeGreaterThan(x.y);
+    // every box sat in the zone: it now wraps them, and the text inside moved with it
+    for (const n of [a, b, c, x, y]) {
+      expect(n.x).toBeGreaterThan(zone.x);
+      expect(n.y).toBeGreaterThan(zone.y);
+      expect(n.x + n.w).toBeLessThan(zone.x + zone.w);
+      expect(n.y + n.h).toBeLessThan(zone.y + zone.h);
+    }
+    expect([text.x - 8, text.y - 8]).toEqual([zone.x - zoneBefore.x, zone.y - zoneBefore.y]);
   });
 
   it('gives a node with several parents the deepest rank', () => {

@@ -37,7 +37,7 @@ await modeling8d.call('add_nodes', { nodes: [...] })
 - `delete`: `{ targets: [idOrLabel, ...] }`. Deleting a node also removes its connections.
 - `pages`: `{ action: "list" | "add" | "open" | "rename" | "delete" | "reorder", target?, name?, names? }`. `add` creates a page with one floor "Ground" and opens it. `delete` also deletes the page's boxes. `target` is a page name, id or 1-based number.
 - `layers`: floors of the open page. `{ action: "add" | "rename" | "reorder" | "show" | "hide" | "delete" | "focus", names?, target?, name?, deleteNodes? }`. `delete` needs an empty floor unless `deleteNodes: true`. `focus` dims the other floors; `target: "all"` undims them.
-- `auto_layout`: `{ layers?: [name] }` arranges the diagram by dependency depth. Call it after adding nodes.
+- `auto_layout`: `{ page?, layers?: [name] }` tidies the diagram: rows by dependency depth, ordered to minimise crossing arrows, one block per floor, zones resized around their boxes. `page` (name, id or number) limits it to one page. Call it after adding nodes or whenever the layout gets messy; one undo step.
 - `simulate` (read-only): `{ multiplier?, seconds?, down?: [idOrLabel] }` returns throughput, errors, latency and bottlenecks.
 - `journeys`: `{ action: "list" | "create" | "update" | "delete" | "show" | "play", id?, name?, color?, start?, steps?: [{ to, note? }], step? }`. Each hop follows the existing connections. `play` animates it step by step.
 - `view`: `{ mode?: "design" | "play", simulate?, flows?, multiplier?, focus?, fit?, overview? }` controls what the user sees: 2D editor or 3D, live simulation and its load, a focused box, or a 3D overview.

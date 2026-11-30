@@ -10,6 +10,7 @@ export function Help(props: { close: () => void }) {
     ['Double-click', 'Edit label (empty canvas: new text)'],
     ['Mouse wheel · pinch', 'Zoom at cursor (trackpad two-finger scroll or Space + drag: pan)'],
     ['Shift+1', 'Fit to content'],
+    ['Alt+Shift+F', 'Tidy up: auto-arrange the open page (2D and 3D)'],
     ['O', 'Diagram list: the whole diagram as a clickable list'],
     ['Alt while dragging', 'Disable snapping'],
     ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'],

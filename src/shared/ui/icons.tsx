@@ -34,6 +34,7 @@ const P: Record<string, () => JSX.Element> = {
   folder: () => <path d="M2.5 6.5A1.5 1.5 0 014 5h3.5l1.5 2h7a1.5 1.5 0 011.5 1.5V15a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 15z" />,
   folderPlus: () => <><path d="M2.5 6.5A1.5 1.5 0 014 5h3.5l1.5 2h7a1.5 1.5 0 011.5 1.5V15a1.5 1.5 0 01-1.5 1.5H4A1.5 1.5 0 012.5 15z" /><path d="M10 9.5v4.5M7.75 11.75h4.5" /></>,
   chevron: () => <path d="M8 6l4 4-4 4" />,
+  tidy: () => <><rect x="3" y="3" width="5" height="4" rx="1" /><rect x="12" y="3" width="5" height="4" rx="1" /><rect x="7.5" y="13" width="5" height="4" rx="1" /><path d="M5.5 7v2.5h9V7M10 9.5V13" /></>,
   compact: () => <path d="M6 3l4 4 4-4M6 17l4-4 4 4M3 10h14" />,
   expand: () => <path d="M6 7l4-4 4 4M6 13l4 4 4-4M3 10h14" />,
   layers: () => <path d="M10 3l8 4-8 4-8-4zM2 11l8 4 8-4" />,
