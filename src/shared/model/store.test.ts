@@ -292,6 +292,16 @@ describe('journeys', () => {
     expect(st.journeyOthers).toBe(false); // the next journey starts focused again
   });
 
+  it('setJourneyOthers ignores a value that is already set', () => {
+    const { st } = setup();
+    const seen = vi.fn();
+    st.subscribe(seen);
+    st.setJourneyOthers(false); // already focused
+    expect(seen).not.toHaveBeenCalled();
+    st.setJourneyOthers(true);
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
   it('journeyById / activeJourney', () => {
     const { st } = setup();
     expect(st.journeyById(null)).toBeUndefined();

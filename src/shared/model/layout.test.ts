@@ -94,6 +94,46 @@ describe('autoLayout (tidy up)', () => {
     expect([c.x, c.y]).toEqual([33, 44]);
   });
 
+  it('nested zones become nested columns, each wrapping its own boxes and text', () => {
+    const { s, add, link } = chainScene();
+    const outer = add('zone', 'Outer', 0, 0, { w: 1200, h: 700 });
+    const left = add('zone', 'Left', 40, 60, { w: 500, h: 560 });
+    const right = add('zone', 'Right', 600, 60, { w: 540, h: 560 });
+    const a = add('service', 'A', 100, 120), b = add('service', 'B', 100, 350);
+    const c = add('service', 'C', 680, 120), d = add('service', 'D', 680, 350);
+    const note = add('text', 'note', 150, 560); // sits in Outer *and* Left: the innermost zone owns it
+    link(a, b); link(c, d);
+    const noteInLeft = { x: note.x - left.x, y: note.y - left.y };
+    autoLayout(s);
+    const inZ = (z: SNode, n: SNode) => n.x >= z.x && n.y >= z.y && n.x + n.w <= z.x + z.w && n.y + n.h <= z.y + z.h;
+    expect([a, b].every((n) => inZ(left, n))).toBe(true);
+    expect([c, d].every((n) => inZ(right, n))).toBe(true);
+    expect([left, right].every((z) => inZ(outer, z))).toBe(true); // the outer zone wraps both inner ones
+    expect(overlap(left, right)).toBe(false); // sibling zones get their own columns
+    expect({ x: note.x - left.x, y: note.y - left.y }).toEqual(noteInLeft);
+  });
+
+  it('the layers option leaves other floors alone, zones and their text included', () => {
+    const { s, L, add, link } = chainScene();
+    const top = { id: 'l_top', name: 'Top', visible: true, page: s.pages![0].id };
+    s.layers.push(top);
+    const zg = add('zone', 'Ground zone', 0, 0, { w: 600, h: 500 });
+    const g1 = add('service', 'G1', 60, 60), g2 = add('service', 'G2', 60, 300);
+    const gNote = add('text', 'ground note', 80, 440);
+    link(g1, g2);
+    const onTop = [
+      makeNode('zone', 0, 0, top.id, { label: 'Top zone', w: 600, h: 500 }),
+      makeNode('service', 60, 60, top.id, { label: 'T1' }),
+      makeNode('text', 80, 440, top.id, { label: 'top note' }),
+    ];
+    for (const n of onTop) s.nodes[n.id] = n;
+    const frozen = JSON.stringify(onTop);
+    autoLayout(s, { layers: new Set([L]) });
+    expect(JSON.stringify(onTop)).toBe(frozen); // the Top floor kept its zone, box and text
+    expect(zg.w).toBe(220); // the Ground zone wrapped its two boxes
+    expect(gNote.y - 440).toBe(zg.y - 0); // ... and its text moved with it
+  });
+
   it('is stable: tidying a tidy diagram changes nothing', () => {
     const s = demoScene();
     autoLayout(s);

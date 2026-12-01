@@ -119,6 +119,17 @@ describe('page-aware tools', () => {
     expect(Object.values(store.scene.nodes).find((n) => n.label === 'Web')!.layer).toBe(otherGround);
   });
 
+  it('auto_layout can tidy one page and report only that page', async () => {
+    await twoPages();
+    const other = Object.values(store.scene.nodes).filter((n) => ['Events', 'Warehouse'].includes(n.label));
+    const frozen = JSON.stringify(other);
+    const r = await call('auto_layout', { page: 1 });
+    expect(r).toEqual({ ok: true, pages: ['Page 1'] });
+    expect(JSON.stringify(other)).toBe(frozen); // the open page was left as it was
+    const byLabel = (label: string) => Object.values(store.scene.nodes).find((n) => n.label === label)!;
+    expect(byLabel('Web').y).toBeLessThan(byLabel('API').y); // Page 1 was tidied top-down
+  });
+
   it('lays out each page on its own', async () => {
     await twoPages();
     autoLayout(store.scene);
