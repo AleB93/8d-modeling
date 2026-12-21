@@ -1,6 +1,7 @@
 import { emptyScene, Journey, Scene, SNode } from './types';
 import { findPath, journeyEnd, journeyNodes, pruneJourneys, stepsToEdge } from '../../features/journeys/journeys';
 import { layerPages, pageLayers, pageOfLayer, pagesOf } from './pages';
+import { pruneShapeRefs } from './shapes';
 
 type Listener = () => void;
 
@@ -87,6 +88,7 @@ export class Store {
     const s = this.scene;
     s.journeys ??= [];
     pruneJourneys(s);
+    pruneShapeRefs(s);
     if (this.journey) {
       const j = s.journeys.find((x) => x.id === this.journey!.id);
       if (!j) this.journey = null;

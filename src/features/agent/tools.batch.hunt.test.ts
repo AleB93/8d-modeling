@@ -181,7 +181,7 @@ describe('page API', () => {
     expect(await api.call('nope')).toEqual({ error: expect.stringContaining('Unknown tool "nope"') });
     expect(snap()).toEqual(before);
     expect(await api.tools.get_scene()).toMatchObject({ nodes: expect.any(Array) });
-    expect((await api.help()).tools).toHaveLength(17);
+    expect((await api.help()).tools).toHaveLength(18);
   });
 
   it('call with a JSON-string input works', async () => {

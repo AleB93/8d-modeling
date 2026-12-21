@@ -1,6 +1,7 @@
 import { REVISION } from 'three';
 import type { Scene } from '../../shared/model/types';
 import { layerLevels, layerPages, layerShifts, pagesOf } from '../../shared/model/pages';
+import { shapePolygon } from '../../shared/model/shapes';
 
 // Standalone 3D viewer: one .html file with the scene embedded. three.js loads from jsDelivr at the
 // version this app ships, so the file needs a network connection to open, but nothing else.
@@ -10,7 +11,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /**
  * The scene as the viewer draws it: pages side by side (node x shifted), each floor carrying its level
- * within its page (`lv`) and, with several pages, a name that says which page it's on.
+ * within its page (`lv`) and, with several pages, a name that says which page it's on. Custom shapes carry
+ * their rounded outline (`poly`), so the viewer only has to extrude it.
  */
 function placed(scene: Scene): Scene {
   const s: Scene = structuredClone(scene);
@@ -19,6 +21,7 @@ function placed(scene: Scene): Scene {
   const pageName = new Map(pages.map((p) => [p.id, p.name]));
   for (const n of Object.values(s.nodes)) n.x += dx.get(n.layer) ?? 0;
   s.layers = s.layers.map((l) => ({ ...l, lv: lv.get(l.id), ...(pages.length > 1 ? { name: `${pageName.get(lp.get(l.id)!)} · ${l.name}` } : {}) }));
+  if (s.shapes) s.shapes = s.shapes.map((d) => ({ ...d, poly: shapePolygon(d) }));
   return s;
 }
 
@@ -141,6 +144,19 @@ function unitGeo(kind) {
 }
 const geos = {};
 const geo = (k) => (geos[k] ??= unitGeo(k));
+const shapes = new Map((sc.shapes || []).map((d) => [d.id, d]));
+function shapeGeo(d) {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(d.poly.map(([x, y]) => new THREE.Vector2(x - 0.5, 0.5 - y))), { depth: 1, bevelEnabled: false, curveSegments: 1 });
+  g.rotateX(-Math.PI / 2);
+  const t = d.taper ?? 1;
+  if (t !== 1) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const k = 1 + (t - 1) * p.getY(i); p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k); }
+    g.computeVertexNormals();
+  }
+  return g;
+}
+const nodeGeo = (n) => (shapes.has(n.shape) ? (geos['shape:' + n.shape] ??= shapeGeo(shapes.get(n.shape))) : geo(n.kind));
 
 // ---- build ----
 const groups = new Map(sc.layers.map((l) => [l.id, new THREE.Group()]));
@@ -175,7 +191,7 @@ for (const n of Object.values(sc.nodes)) {
   }
   const mat = new THREE.MeshStandardMaterial({ color: n.down ? '#2a2f3a' : n.color, roughness: 0.45, metalness: 0.15 });
   nodeMats.set(n.id, { mat, color: mat.color.clone() });
-  const m = new THREE.Mesh(geo(n.kind), mat);
+  const m = new THREE.Mesh(nodeGeo(n), mat);
   m.position.set(cx, y, cz); m.scale.set(n.w * S, Math.max(2, n.height) * S, n.h * S);
   m.castShadow = m.receiveShadow = true;
   g.add(m);

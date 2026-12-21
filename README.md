@@ -17,6 +17,7 @@ npm test         # unit + smoke tests
 **Design (2D)**: Canvas2D editor. Tools: select, pan, connect, service, database, queue, cache, load balancer, client, zone, text.
 Snapping and alignment guides, resize handles, marquee selection, copy/paste/duplicate, undo/redo, inline labels.
 Layers are floors: the top of the list is the top floor in 3D.
+**Custom shapes**: beyond the built-in looks, a box can be drawn with a shape of your own: an outline (3 to 64 points, optional rounded corners), extruded to the box's height in 3D, optionally tapered. Shapes are data, not code, so they travel safely in share links and HTML exports. Agents define them with `modeling8d_shapes`; pick one for a box in the Inspector. A shape changes only the look: the box keeps its kind and simulation behaviour.
 **Pages** are separate diagrams in one scene, shown as folders in the Layers panel, each with its own floors. The 2D editor shows the open page, and 3D lays every page out side by side on the ground.
 
 **Play (3D)**: three.js view of the same model.
@@ -53,9 +54,10 @@ await modeling8d.batch([{ tool: 'add_nodes', input: {...} }, { tool: 'connect', 
 | `modeling8d_get_scene` | Read pages, floors, nodes and connections (read-only) |
 | `modeling8d_add_nodes` | Batch-add components; `ref`s can be used in `modeling8d_connect`; layers are auto-created by name |
 | `modeling8d_connect` | Batch-add directed connections (by id, ref or label), with calls-per-request and async |
-| `modeling8d_update` | Change node/edge fields, move between floors, mark nodes `down` |
+| `modeling8d_update` | Change node/edge fields (incl. `shape`), move between floors, mark nodes `down` |
 | `modeling8d_delete` | Remove nodes/edges |
 | `modeling8d_pages` | List / add / open / rename / delete / reorder pages (independent diagrams, side by side in 3D) |
+| `modeling8d_shapes` | List / define / update / delete custom box shapes (outline points, corner rounding, 3D taper); use them with `shape` in add_nodes / update |
 | `modeling8d_layers` | Add / rename / reorder / show / hide / delete floors of the open page, focus one floor |
 | `modeling8d_auto_layout` | Lay nodes out by dependency depth, each floor in its own block |
 | `modeling8d_simulate` | Run the traffic simulation headlessly (load multiplier, what-if failures) → totals + bottlenecks (read-only) |
@@ -84,7 +86,7 @@ Code is grouped by feature. Each feature folder holds its logic, its UI and its 
 ```
 src/main.tsx               entry point
 src/app/App.tsx            shell: top bar, modes, keyboard shortcuts, wiring between features
-src/shared/model/          types (Scene/Node/Edge/Layer/Page/Stop/Journey), pages, geom, store (mutable scene + snapshot undo)
+src/shared/model/          types (Scene/Node/Edge/Layer/Page/Stop/Journey/ShapeDef), pages, geom, shapes (custom outlines), store (mutable scene + snapshot undo)
 src/shared/appStore.ts     the app's single Store instance
 src/shared/ui/             icons, number formatting, DOM helpers
 src/features/

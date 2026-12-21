@@ -456,3 +456,28 @@ describe('history grouping (squash / rollback)', () => {
     expect(st.undoDepth).toBe(1);
   });
 });
+
+describe('custom shapes in the store', () => {
+  it('an edit that deletes a shape sends its nodes back to the default look; undo brings it back', () => {
+    const st = new Store();
+    const n = makeNode('service', 0, 0, st.activeLayer, { shape: 's_a' });
+    st.update((s) => {
+      s.shapes = [{ id: 's_a', name: 'A', points: [[0, 0], [1, 0], [0, 1]] }];
+      s.nodes[n.id] = n;
+    }, false);
+    expect(st.scene.nodes[n.id].shape).toBe('s_a');
+    st.update((s) => { s.shapes = []; });
+    expect('shape' in st.scene.nodes[n.id]).toBe(false);
+    st.undo();
+    expect(st.scene.nodes[n.id].shape).toBe('s_a');
+  });
+
+  it('a loaded scene never keeps a dangling shape reference', () => {
+    const st = new Store();
+    const s = emptyScene();
+    const n = makeNode('cache', 0, 0, s.layers[0].id, { shape: 's_gone' });
+    s.nodes[n.id] = n;
+    st.load(s);
+    expect('shape' in st.scene.nodes[n.id]).toBe(false);
+  });
+});

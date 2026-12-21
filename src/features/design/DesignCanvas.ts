@@ -2,6 +2,7 @@ import type { Store } from '../../shared/model/store';
 import { isNodeId, Journey, KINDS, makeEdge, makeNode, NodeKind, SEdge, SNode, uid } from '../../shared/model/types';
 import { journeyEdges, journeyNodes, tokenAt } from '../journeys/journeys';
 import { bounds, cxOf, cyOf, distToSeg, edgeEnds } from '../../shared/model/geom';
+import { shapeOf, shapePolygon } from '../../shared/model/shapes';
 import { layerPages, PagePlacement, pagePlacements, pageLayers, pagesOf } from '../../shared/model/pages';
 
 export type Tool = 'select' | 'hand' | 'arrow' | NodeKind;
@@ -896,7 +897,12 @@ export class DesignCanvas {
     ctx.fillStyle = color + '26';
     ctx.setLineDash([]);
     ctx.beginPath();
-    switch (n.kind) {
+    const custom = shapeOf(this.store.scene, n);
+    if (custom) {
+      shapePolygon(custom).forEach(([px, py], i) => (i ? ctx.lineTo(x + px * w, y + py * h) : ctx.moveTo(x + px * w, y + py * h)));
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else switch (n.kind) {
       case 'service':
         ctx.roundRect(x, y, w, h, 10);
         ctx.fill(); ctx.stroke();
@@ -972,7 +978,7 @@ export class DesignCanvas {
     // caption + label
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const cy = n.kind === 'database' ? y + h / 2 + 6 : n.kind === 'client' ? y + h / 2 + 8 : y + h / 2;
+    const cy = custom ? y + h / 2 : n.kind === 'database' ? y + h / 2 + 6 : n.kind === 'client' ? y + h / 2 + 8 : y + h / 2;
     ctx.font = '700 9px Inter, ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = color;
     ctx.fillText((n.down ? 'DOWN · ' : '') + KINDS[n.kind].name.toUpperCase(), x + w / 2, cy - 11);

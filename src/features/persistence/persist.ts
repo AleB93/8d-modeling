@@ -1,4 +1,5 @@
-import { KINDS, NodeKind, Scene, SEdge, SNode } from '../../shared/model/types';
+import { KINDS, NodeKind, Scene, SEdge, ShapeDef, SNode } from '../../shared/model/types';
+import { cleanShape, pruneShapeRefs } from '../../shared/model/shapes';
 
 // ---- IndexedDB key/value (autosave) ----
 let dbp: Promise<IDBDatabase> | null = null;
@@ -80,6 +81,13 @@ export function validateScene(s: any): Scene {
     if (!isObj(e) || !Object.hasOwn(nodes, e.from) || !Object.hasOwn(nodes, e.to)) continue;
     put(edges, key, { ...e, id: key, label: String(e.label ?? ''), dashed: !!e.dashed, mult: finite(e.mult, 1), flow: e.flow !== false } as SEdge);
   }
+  const shapeIds = new Set<string>(), shapeNames = new Set<string>();
+  const shapes = (Array.isArray(s.shapes) ? s.shapes : []).map(cleanShape).filter((d: ShapeDef | null): d is ShapeDef => {
+    if (!d || shapeIds.has(d.id) || shapeNames.has(d.name.toLowerCase())) return false;
+    shapeIds.add(d.id);
+    shapeNames.add(d.name.toLowerCase());
+    return true;
+  });
   const pageIds = new Set<string>();
   const pages = Array.isArray(s.pages)
     ? s.pages.filter((p: any) => isObj(p) && typeof p.id === 'string' && !pageIds.has(p.id) && pageIds.add(p.id)).map((p: any) => ({ id: p.id, name: String(p.name ?? 'Page') }))
@@ -92,7 +100,9 @@ export function validateScene(s: any): Scene {
       ? s.journeys.filter((j: any) => isObj(j) && typeof j.id === 'string' && Array.isArray(j.steps))
         .map((j: any) => ({ id: j.id, name: String(j.name ?? 'Journey'), color: String(j.color ?? '#f472b6'), steps: j.steps.filter((st: any) => isObj(st) && Object.hasOwn(edges, st.edge)) }))
       : [],
+    ...(shapes.length ? { shapes } : {}),
   };
+  pruneShapeRefs(out);
   return out;
 }
 

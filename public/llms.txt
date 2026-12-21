@@ -24,6 +24,7 @@ await modeling8d.call('add_nodes', { nodes: [...] })
 - **Pages:** independent diagrams in one scene (for example "Production" and "Staging"). Each page has its own floors and boxes, and connections can't cross pages. The 2D editor shows the open page, and edits go there. 3D shows every page side by side on the ground.
 - **Floors (layers):** horizontal levels of a page, stacked in 3D. Floor 0 is the bottom floor of its page.
 - **Nodes:** `service`, `database`, `queue`, `cache`, `lb` (load balancer), `client` (a traffic source), `zone` (a grouping box such as a VPC) and `text`.
+- **Custom shapes:** your own box outlines, beyond the built-in looks. A shape changes only how a box looks (2D outline, extruded to the box's height in 3D); the box keeps its kind, so the simulation is unchanged. Zones and text can't have one.
 - **Connections:** directed, from caller to callee. `mult` is the number of calls to the target per request handled. `async: true` means fire-and-forget, for example publishing to a queue.
 - **Journeys:** named user paths through existing connections, such as "Login" or "Checkout". Each step can have a caption. Steps back toward the caller are responses.
 - **Simulation:** clients generate requests per second. Each node handles up to its `capacity` and drops the rest. Load balancers split load across healthy targets, and queues buffer it.
@@ -31,10 +32,11 @@ await modeling8d.call('add_nodes', { nodes: [...] })
 ## Tools
 
 - `get_scene` (read-only): pages (the open one marked `open`), floors, nodes and connections, as JSON. Call it before editing.
-- `add_nodes`: `{ nodes: [{ ref?, kind, label, layer?, x?, y?, capacity?, latency?, color? }] }`. A `layer` name that doesn't exist yet creates a new top floor. A `ref` can be used in `connect` later.
+- `add_nodes`: `{ nodes: [{ ref?, kind, label, layer?, x?, y?, capacity?, latency?, color?, shape? }] }`. A `layer` name that doesn't exist yet creates a new top floor. A `ref` can be used in `connect` later.
 - `connect`: `{ edges: [{ from, to, label?, mult?, async? }], refs? }`. `from` and `to` accept a node id, a ref or an exact label.
-- `update`: `{ updates: [{ target, ...fields }] }`. Node fields: label, layer, x, y, w, h, height, color, capacity, latency, kind and `down` (failed). Edge fields: label, mult, async, from, to.
+- `update`: `{ updates: [{ target, ...fields }] }`. Node fields: label, layer, x, y, w, h, height, color, capacity, latency, kind, `shape` (name or id; `""` or `null` restores the kind's look) and `down` (failed). Edge fields: label, mult, async, from, to.
 - `delete`: `{ targets: [idOrLabel, ...] }`. Deleting a node also removes its connections.
+- `shapes`: `{ action: "list" | "define" | "update" | "delete", id?, name?, points?, round?, taper? }` manages custom shapes. `points` are the outline's corners in order, `[[x, y], ...]` at any scale with y pointing down; the outline is stretched to fill the box. 3 to 64 points, and it must not cross itself. `round` (0 to 1) rounds the corners; `taper` (0 to 1) narrows the top in 3D (0 = pointed). `id` is a shape id or name. Deleting a shape sends its boxes back to their kind's look.
 - `pages`: `{ action: "list" | "add" | "open" | "rename" | "delete" | "reorder", target?, name?, names? }`. `add` creates a page with one floor "Ground" and opens it. `delete` also deletes the page's boxes. `target` is a page name, id or 1-based number.
 - `layers`: floors of the open page. `{ action: "add" | "rename" | "reorder" | "show" | "hide" | "delete" | "focus", names?, target?, name?, deleteNodes? }`. `delete` needs an empty floor unless `deleteNodes: true`. `focus` dims the other floors; `target: "all"` undims them.
 - `auto_layout`: `{ page?, layers?: [name] }` tidies the diagram: rows by dependency depth, ordered to minimise crossing arrows, one block per floor, zones resized around their boxes. `page` (name, id or number) limits it to one page. Call it after adding nodes or whenever the layout gets messy; one undo step.
@@ -81,6 +83,15 @@ await modeling8d.batch([
   ] } },
   { tool: 'connect', input: { edges: [{ from: 'Events', to: 'ETL' }, { from: 'ETL', to: 'Warehouse' }] } },
   { tool: 'auto_layout' },
+])
+```
+
+A custom shape, defined and used in one undo step:
+
+```js
+await modeling8d.batch([
+  { tool: 'shapes', input: { action: 'define', name: 'Hexagon', points: [[1,0],[3,0],[4,1],[3,2],[1,2],[0,1]], round: 0.2 } },
+  { tool: 'add_nodes', input: { nodes: [{ kind: 'service', label: 'Gateway', shape: 'Hexagon' }] } },
 ])
 ```
 

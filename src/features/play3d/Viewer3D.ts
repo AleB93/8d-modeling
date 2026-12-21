@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Store } from '../../shared/model/store';
-import { isNodeId, Journey, KINDS, NodeKind, SNode, Stop, uid } from '../../shared/model/types';
+import { isNodeId, Journey, KINDS, NodeKind, ShapeDef, SNode, Stop, uid } from '../../shared/model/types';
+import { shapeOf, shapePolygon } from '../../shared/model/shapes';
 import { journeyEdges, journeyNodes, tokenAt } from '../journeys/journeys';
 import { FLOOR_GAP, layerLevels, layerPages, layerShifts, pagePlacements, pagesOf, PagePlacement, WORLD_SCALE } from '../../shared/model/pages';
 import { Simulation, SimResult } from '../simulation/sim';
@@ -70,6 +71,27 @@ function unitGeometry(kind: NodeKind): THREE.BufferGeometry {
   g.translate(0, 0.5, 0);
   return g;
 }
+
+/** A custom outline extruded to a unit-height prism in the same unit box as the built-in kinds. */
+export function shapeGeometry(d: ShapeDef): THREE.BufferGeometry {
+  // 2D y points down and maps to 3D +z; the shape is drawn in the xy plane with y flipped, then stood up
+  const outline = new THREE.Shape(shapePolygon(d).map(([x, y]) => new THREE.Vector2(x - 0.5, 0.5 - y)));
+  const g = new THREE.ExtrudeGeometry(outline, { depth: 1, bevelEnabled: false, curveSegments: 1 });
+  g.rotateX(-Math.PI / 2);
+  const taper = d.taper ?? 1;
+  if (taper !== 1) {
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const k = 1 + (taper - 1) * pos.getY(i);
+      pos.setXYZ(i, pos.getX(i) * k, pos.getY(i), pos.getZ(i) * k);
+    }
+    g.computeVertexNormals();
+  }
+  return g;
+}
+
+/** Mesh key of a custom shape: changes whenever its geometry does, so an edited shape gets a new mesh. */
+const shapeKey = (d: ShapeDef) => `shape:${d.id}:${JSON.stringify([d.points, d.round ?? 0, d.taper ?? 1])}`;
 
 function dotTexture() {
   const c = document.createElement('canvas');
@@ -143,9 +165,10 @@ export class Viewer3D {
   readonly sim = new Simulation();
   simResult: SimResult | null = null;
 
-  private kindMeshes = new Map<NodeKind, KindMesh>();
-  private geos = new Map<NodeKind, THREE.BufferGeometry>();
-  private mats = new Map<NodeKind, THREE.Material>();
+  /** Instanced meshes by built-in kind, or by `shapeKey` for custom shapes. */
+  private kindMeshes = new Map<string, KindMesh>();
+  private geos = new Map<string, THREE.BufferGeometry>();
+  private mats = new Map<string, THREE.Material>();
   private solidLines: THREE.LineSegments;
   private dashedLines: THREE.LineSegments;
   private arrows: THREE.InstancedMesh;
@@ -287,8 +310,8 @@ export class Viewer3D {
     el.addEventListener('dblclick', this.onDbl);
   }
 
-  private makeInstanced(kind: NodeKind, cap: number) {
-    const m = new THREE.InstancedMesh(this.geos.get(kind)!, this.mats.get(kind)!, cap);
+  private makeInstanced(kind: string, cap: number) {
+    const m = new THREE.InstancedMesh(this.geos.get(kind)!, this.mats.get(kind) ?? this.mats.get('service')!, cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.setColorAt(0, WHITE);
     m.count = 0;
@@ -435,16 +458,32 @@ export class Viewer3D {
       if (l.visible) this.visibleLayers.add(l.id);
     });
 
-    const groups = new Map<NodeKind, SNode[]>(MESH_KINDS.map((k) => [k, []]));
+    const groups = new Map<string, SNode[]>(MESH_KINDS.map((k) => [k, []]));
     const bb = new THREE.Box3();
     for (const n of Object.values(sc.nodes)) {
       if (!this.visibleLayers.has(n.layer) || this.store.hiddenByJourney(n.id)) continue;
-      groups.get(n.kind)?.push(n);
+      const custom = shapeOf(sc, n);
+      if (custom) {
+        const key = shapeKey(custom);
+        if (!this.geos.has(key)) this.geos.set(key, shapeGeometry(custom));
+        if (!this.kindMeshes.has(key)) this.kindMeshes.set(key, { mesh: this.makeInstanced(key, 64), ids: [] });
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(n);
+      } else groups.get(n.kind)?.push(n);
       const y = this.nodeBase(n);
       bb.expandByPoint(v3.set(this.nx(n) * S, y, n.y * S));
       bb.expandByPoint(v3.set((this.nx(n) + n.w) * S, y + n.height * S, (n.y + n.h) * S));
     }
 
+    // custom shapes no longer drawn (deleted, edited or hidden): free their GPU buffers
+    for (const [key, km] of this.kindMeshes) {
+      if (groups.has(key)) continue;
+      this.scene.remove(km.mesh);
+      km.mesh.dispose();
+      this.geos.get(key)!.dispose();
+      this.geos.delete(key);
+      this.kindMeshes.delete(key);
+    }
     for (const [kind, list] of groups) {
       let km = this.kindMeshes.get(kind)!;
       if (list.length > km.mesh.instanceMatrix.count) {
@@ -897,7 +936,7 @@ export class Viewer3D {
     let zoneHit: { id: string; point: THREE.Vector3 } | null = null;
     for (const h of hits) {
       if (h.instanceId == null) continue;
-      const kind = h.object.userData.kind as NodeKind;
+      const kind = h.object.userData.kind as string;
       const id = this.kindMeshes.get(kind)!.ids[h.instanceId];
       if (!id) continue;
       if (kind !== 'zone') return { id, point: h.point };

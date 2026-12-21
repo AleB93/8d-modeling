@@ -83,3 +83,25 @@ describe('sceneToHtml with pages', () => {
     expect(JSON.parse(embedded(sceneToHtml(sc))).nodes.orphan.x).toBe(5);
   });
 });
+
+describe('sceneToHtml: custom shapes', () => {
+  it('embeds each shape with its rounded outline and extrudes it for the boxes that use it', () => {
+    const sc = sample();
+    sc.shapes = [{ id: 's_sq', name: 'Sq', points: [[0, 0], [1, 0], [1, 1], [0, 1]], round: 0.5, taper: 0.5 }];
+    const api = Object.values(sc.nodes).find((n) => n.label === 'API')!;
+    api.shape = 's_sq';
+    const html = sceneToHtml(sc);
+    const data = JSON.parse(embedded(html));
+    expect(data.shapes[0]).toMatchObject({ id: 's_sq', taper: 0.5 });
+    expect(data.shapes[0].poly.length).toBeGreaterThan(4);
+    expect(data.nodes[api.id].shape).toBe('s_sq');
+    expect(html).toContain('new THREE.ExtrudeGeometry');
+    expect(html).toContain('new THREE.Mesh(nodeGeo(n), mat)');
+    expect(sc.shapes[0]).not.toHaveProperty('poly'); // the live scene is untouched
+  });
+
+  it('embeds no shapes for scenes without any', () => {
+    expect(JSON.parse(embedded(sceneToHtml(sample())))).not.toHaveProperty('shapes');
+  });
+});
+

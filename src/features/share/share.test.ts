@@ -203,3 +203,30 @@ describe('share links with pages', () => {
 function pick(d: (typeof KINDS)[keyof typeof KINDS]) {
   return { w: d.w, h: d.h, height: d.height, color: d.color, capacity: d.capacity, latency: d.latency };
 }
+
+describe('share links: custom shapes', () => {
+  const tri = { id: 's_tri', name: 'Tri', points: [[0, 0], [1, 0], [0.5, 1]] as [number, number][], round: 0.2, taper: 0.5 };
+
+  it('round-trips shapes and the nodes using them', async () => {
+    const s = sample();
+    s.shapes = [tri];
+    const api = Object.values(s.nodes).find((n) => n.kind === 'service')!;
+    api.shape = 's_tri';
+    const out = (await decodeShare('#' + encodeShare(s)))!.scene;
+    expect(out.shapes).toEqual([tri]);
+    expect(out.nodes[api.id].shape).toBe('s_tri');
+  });
+
+  it('adds nothing to links of scenes without shapes', async () => {
+    const s = sample();
+    expect(encodeShare({ ...s, shapes: [] })).toBe(encodeShare(s));
+    expect('shapes' in (await decodeShare('#' + encodeShare(s)))!.scene).toBe(false);
+  });
+
+  it('keeps a scene with a 64-point shape in a link of reasonable length', () => {
+    const s = sample();
+    const k = 64;
+    s.shapes = [{ id: 's_c', name: 'Circle', points: Array.from({ length: k }, (_, i) => [Math.round((0.5 + Math.cos((i / k) * 2 * Math.PI) / 2) * 1e4) / 1e4, Math.round((0.5 + Math.sin((i / k) * 2 * Math.PI) / 2) * 1e4) / 1e4] as [number, number]) }];
+    expect(encodeShare(s).length - encodeShare(sample()).length).toBeLessThan(1200);
+  });
+});

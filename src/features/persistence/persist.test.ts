@@ -220,3 +220,45 @@ describe('validateScene repairs', () => {
     expect(() => validateScene({ nodes: {}, edges: {}, layers: [null, { name: 'no id' }] })).toThrow('Not an 8D modeling scene');
   });
 });
+
+describe('validateScene: custom shapes', () => {
+  const tri = { id: 's_tri', name: 'Tri', points: [[0, 0], [1, 0], [0.5, 1]] };
+
+  it('keeps valid shapes and the nodes that use them', () => {
+    const s = sample();
+    const a = Object.values(s.nodes)[0];
+    (s as any).shapes = [tri];
+    a.shape = 's_tri';
+    const out = validateScene(JSON.parse(JSON.stringify(s)));
+    expect(out.shapes).toEqual([tri]);
+    expect(out.nodes[a.id].shape).toBe('s_tri');
+  });
+
+  it('leaves shapes out of scenes that have none (older scenes load unchanged)', () => {
+    expect('shapes' in validateScene(sample())).toBe(false);
+    expect('shapes' in validateScene({ ...sample(), shapes: [] })).toBe(false);
+    expect('shapes' in validateScene({ ...sample(), shapes: 'junk' })).toBe(false);
+  });
+
+  it('drops malformed shapes and duplicate ids or names, and loads the rest of the scene', () => {
+    const out = validateScene({
+      ...sample(),
+      shapes: [tri, { id: 's_bad', name: 'Bad', points: [[0, 0], [1, 1]] }, { ...tri, name: 'Other' }, { ...tri, id: 's_2', name: 'TRI' }, null],
+    });
+    expect(out.shapes).toEqual([tri]);
+    expect(Object.keys(out.nodes)).toHaveLength(2);
+  });
+
+  it('drops a node\'s reference to a missing shape, and shapes on zones or text, keeping the node', () => {
+    const s = sample();
+    const [a, b] = Object.values(s.nodes);
+    const z = makeNode('zone', 0, 0, s.layers[0].id, { shape: 's_tri' });
+    s.nodes[z.id] = z;
+    a.shape = 's_gone';
+    b.shape = 's_tri';
+    const out = validateScene({ ...JSON.parse(JSON.stringify(s)), shapes: [tri] });
+    expect('shape' in out.nodes[a.id]).toBe(false);
+    expect(out.nodes[b.id].shape).toBe('s_tri');
+    expect('shape' in out.nodes[z.id]).toBe(false);
+  });
+});

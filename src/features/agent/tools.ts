@@ -3,13 +3,14 @@
 // agent's edits show up live in 2D/3D and can be undone with Ctrl+Z like any user edit.
 
 import type { Store } from '../../shared/model/store';
-import { emptyScene, JOURNEY_COLORS, Journey, JStep, KINDS, makeEdge, makeNode, NodeKind, Scene, SEdge, SNode, Stop, uid } from '../../shared/model/types';
+import { emptyScene, JOURNEY_COLORS, Journey, JStep, KINDS, makeEdge, makeNode, NodeKind, Scene, SEdge, ShapeDef, SNode, Stop, uid } from '../../shared/model/types';
 import { validateScene } from '../persistence/persist';
 import { demoScene } from '../samples/demo';
 import { findPath, stepEnds } from '../journeys/journeys';
 import { Simulation } from '../simulation/sim';
 import { shareUrl, ShareView } from '../share/share';
 import { autoLayout } from '../../shared/model/layout';
+import { canHaveShape, findShape, makeShape, shapeOf } from '../../shared/model/shapes';
 import { addPage, crossPageEdges, deletePage, ensurePages, layerLevels, layerPages, pageLayers, pagesOf } from '../../shared/model/pages';
 
 export interface AgentUI {
@@ -129,6 +130,23 @@ function resolveNodeOn(s: Scene, input: unknown, refs: Map<string, string> | und
   throw new ToolError(`No node "${ref}"`);
 }
 
+/** The shape id for a box's `shape` field: undefined clears it (null or ""), else an existing shape by id or name. */
+function shapeFor(s: Scene, kind: NodeKind, ref: unknown): string | undefined {
+  if (ref == null || ref === '') return undefined;
+  if (!canHaveShape(kind)) throw new ToolError(`A ${kind} can't have a shape (zones and text keep their look)`);
+  const d = findShape(s, String(ref));
+  if (!d) throw new ToolError(`No shape "${ref}" (have: ${(s.shapes ?? []).map((x) => x.name).join(', ') || 'none'}); define it with modeling8d_shapes first`);
+  return d.id;
+}
+
+function shapeOut(s: Scene, d: ShapeDef) {
+  return {
+    id: d.id, name: d.name, points: d.points.length,
+    ...(d.round ? { round: d.round } : {}), ...(d.taper != null ? { taper: d.taper } : {}),
+    usedBy: Object.values(s.nodes).filter((n) => n.shape === d.id).length,
+  };
+}
+
 const layerName = (s: Scene, id: string) => s.layers.find((l) => l.id === id)?.name ?? id;
 
 function resolveJourney(s: Scene, ref: string): Journey {
@@ -175,6 +193,7 @@ function nodeOut(s: Scene, n: SNode) {
     x: Math.round(n.x), y: Math.round(n.y), w: Math.round(n.w), h: Math.round(n.h), height: n.height, color: n.color,
     ...(SIM_ONLY.includes(n.kind) ? { capacity: n.capacity, latency: n.latency } : {}),
     ...(n.down ? { down: true } : {}),
+    ...(shapeOf(s, n) ? { shape: shapeOf(s, n)!.name } : {}),
   };
 }
 
@@ -219,6 +238,7 @@ export function createTools(store: Store, ui: AgentUI): ToolDef[] {
     color: { type: 'string', description: '#rrggbb' },
     capacity: { type: 'number', description: 'Simulation: max requests/s handled. For clients: requests/s generated. For queues: drain rate.' },
     latency: { type: 'number', description: 'Simulation: base latency in ms' },
+    shape: { type: ['string', 'null'], description: 'Custom shape (name or id, see modeling8d_shapes) to draw the box with instead of its kind\'s look; "" or null = the kind\'s own look. Not for zones or text.' },
   };
 
   const tools: ToolDef[] = [
@@ -238,6 +258,7 @@ export function createTools(store: Store, ui: AgentUI): ToolDef[] {
           layers: s.layers.map((l) => ({ id: l.id, name: l.name, page: pageName.get(lp.get(l.id)!), floor: lv.get(l.id), visible: l.visible })),
           nodes: Object.values(s.nodes).map((n) => nodeOut(s, n)),
           edges: Object.values(s.edges).map((e) => edgeOut(s, e)),
+          ...(s.shapes?.length ? { shapes: s.shapes.map((d) => ({ id: d.id, name: d.name, points: d.points.length })) } : {}),
           tourStops: s.stops.map((t) => t.name),
           journeys: s.journeys.map((j) => ({ id: j.id, name: j.name, steps: j.steps.length })),
           selection: [...store.selection],
@@ -286,6 +307,8 @@ export function createTools(store: Store, ui: AgentUI): ToolDef[] {
               ...(spec.capacity != null && { capacity: num(spec.capacity, 'capacity', 0) }),
               ...(spec.latency != null && { latency: num(spec.latency, 'latency', 0) }),
             });
+            const shape = shapeFor(s, kind, spec.shape);
+            if (shape) n.shape = shape;
             if (kind === 'zone') s.nodes = { [n.id]: n, ...s.nodes };
             else s.nodes[n.id] = n;
             created.push(n);
@@ -346,7 +369,7 @@ export function createTools(store: Store, ui: AgentUI): ToolDef[] {
       title: 'Update components',
       description:
         'Change existing nodes or connections. Each update targets `target` (id or exact label) and sets any given fields. ' +
-        'Nodes: label, layer, x, y, w, h, height, color, capacity, latency, kind, down (true = node failed, for what-if simulations). Connections (target an edge id): label, mult, async, from, to.',
+        'Nodes: label, layer, x, y, w, h, height, color, capacity, latency, kind, shape, down (true = node failed, for what-if simulations). Connections (target an edge id): label, mult, async, from, to.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -395,6 +418,11 @@ export function createTools(store: Store, ui: AgentUI): ToolDef[] {
               n.kind = u.kind;
             }
             if (u.down != null) n.down = !!u.down;
+            if ('shape' in u) {
+              const shape = shapeFor(s, n.kind, u.shape);
+              if (shape) n.shape = shape;
+              else delete n.shape;
+            }
             if (u.layer != null) n.layer = resolveLayer(store, s, u.layer, newLayers);
             changed.push(n.id);
           }
@@ -884,6 +912,68 @@ export function createTools(store: Store, ui: AgentUI): ToolDef[] {
               throw new ToolError('reorder needs every page exactly once');
             store.update((s) => { const ps = ensurePages(s); s.pages = order.map((p: any) => ps.find((x) => x.id === p.id)!); });
             return list();
+          }
+          default:
+            throw new ToolError(`Unknown action "${action}"`);
+        }
+      }),
+    },
+    {
+      name: 'modeling8d_shapes',
+      title: 'Custom shapes',
+      description:
+        'Define your own box shapes beyond the built-in ones (service, database, queue…). A shape is an outline: `points` lists [x, y] corners in order around the shape ' +
+        '(any scale, y down as in 2D; it is stretched to fill the box\'s width × depth), at most 64 points, not crossing itself. `round` (0…1) rounds the corners; `taper` (0…1) narrows the top in 3D (0 = pointed, 1 = straight). ' +
+        'In 3D the outline is extruded to the box\'s height. A shape only changes the look: the box keeps its kind, so simulation is unchanged. ' +
+        'Use it with `shape` in modeling8d_add_nodes / modeling8d_update. Actions: list (default), define (name, points, round, taper), update (id, then any of name, points, round, taper), ' +
+        'delete (id; boxes using it go back to their kind\'s look). `id` accepts a shape id or name. Example hexagon: points [[1,0],[3,0],[4,1],[3,2],[1,2],[0,1]].',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['list', 'define', 'update', 'delete'], default: 'list' },
+          id: { type: 'string', description: 'Shape id or name (update, delete)' },
+          name: { type: 'string' },
+          points: { type: 'array', minItems: 3, maxItems: 64, items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, description: 'Outline corners in order, [[x, y], …]' },
+          round: { type: 'number', minimum: 0, maximum: 1, description: 'Corner rounding, 0 = sharp' },
+          taper: { type: 'number', minimum: 0, maximum: 1, description: '3D top face scale, 1 = straight sides' },
+        },
+      },
+      execute: guard(({ action = 'list', id, name, points, round, taper }: any) => {
+        const s = store.scene;
+        const find = () => {
+          const d = id != null ? findShape(s, String(id)) : undefined;
+          if (!d) throw new ToolError(`No shape "${id ?? ''}" (have: ${(s.shapes ?? []).map((x) => x.name).join(', ') || 'none'})`);
+          return d;
+        };
+        const nameTaken = (nm: string, except?: string) =>
+          (s.shapes ?? []).some((x) => x.id !== except && x.name.toLowerCase() === nm.trim().toLowerCase());
+        const build = (input: Parameters<typeof makeShape>[0], keep?: string) => {
+          try { return makeShape(input, keep); } catch (e) { throw new ToolError((e as Error).message); }
+        };
+        switch (action) {
+          case 'list':
+            return { shapes: (s.shapes ?? []).map((d) => shapeOut(s, d)) };
+          case 'define': {
+            const d = build({ name, points, round, taper });
+            if (nameTaken(d.name)) throw new ToolError(`A shape named "${d.name}" already exists; update it or pick another name`);
+            store.transact((sc) => { (sc.shapes ??= []).push(d); });
+            return { shape: shapeOut(store.scene, d) };
+          }
+          case 'update': {
+            const old = find();
+            const d = build({
+              name: name ?? old.name, points: points ?? old.points,
+              round: round !== undefined ? round : old.round, taper: taper !== undefined ? taper : old.taper,
+            }, old.id);
+            if (nameTaken(d.name, old.id)) throw new ToolError(`A shape named "${d.name}" already exists`);
+            store.transact((sc) => { sc.shapes = sc.shapes!.map((x) => (x.id === old.id ? d : x)); });
+            return { shape: shapeOut(store.scene, d) };
+          }
+          case 'delete': {
+            const d = find();
+            const reverted = shapeOut(s, d).usedBy;
+            store.transact((sc) => { sc.shapes = sc.shapes!.filter((x) => x.id !== d.id); });
+            return { deleted: d.name, reverted };
           }
           default:
             throw new ToolError(`Unknown action "${action}"`);

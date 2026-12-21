@@ -17,6 +17,20 @@ export interface SNode {
   capacity: number; // sim: max rps handled (for clients: rps generated)
   latency: number; // sim: base latency in ms
   down?: boolean; // sim: node killed
+  /** Custom shape id (see shapes.ts): changes only how the node looks; its kind still drives the simulation. */
+  shape?: string;
+}
+
+/** A user- or agent-defined node outline, drawn in 2D and extruded in 3D. Data only, never code. */
+export interface ShapeDef {
+  id: string;
+  name: string;
+  /** Closed outline, scaled to fill the unit box (x right, y down as in 2D). */
+  points: [number, number][];
+  /** Corner rounding, 0 (sharp) … 1 (as round as the shorter edge allows). */
+  round?: number;
+  /** 3D: scale of the top face relative to the bottom, 0 (pointed) … 1 (straight). */
+  taper?: number;
 }
 
 export interface SEdge {
@@ -77,6 +91,8 @@ export interface Scene {
   pages?: Page[];
   stops: Stop[];
   journeys: Journey[];
+  /** Custom node shapes (absent in scenes that never defined one). */
+  shapes?: ShapeDef[];
 }
 
 export interface KindDef {

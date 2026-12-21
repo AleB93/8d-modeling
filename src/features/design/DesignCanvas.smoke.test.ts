@@ -70,3 +70,25 @@ describe('DesignCanvas', () => {
     expect(Object.keys(store.scene.nodes)).toHaveLength(0);
   });
 });
+
+describe('DesignCanvas: custom shapes', () => {
+  it('draws a shaped box along its outline, scaled to the box', () => {
+    store.update((s) => { s.shapes = [{ id: 's_tri', name: 'Tri', points: [[0.5, 0], [1, 1], [0, 1]] }]; });
+    design.setTool('service');
+    drag(0, 0, 200, 100);
+    const n = Object.values(store.scene.nodes)[0];
+    store.update((s) => { s.nodes[n.id].shape = 's_tri'; });
+    const calls: [string, number, number][] = [];
+    const ctx = (design as any).ctx;
+    (design as any).ctx = new Proxy(ctx, {
+      get: (t, k) => (k === 'moveTo' || k === 'lineTo' ? (x: number, y: number) => calls.push([k, x, y]) : t[k]),
+      set: (t, k, v) => ((t[k] = v), true),
+    });
+    (design as any).draw();
+    (design as any).ctx = ctx;
+    const { x, y, w, h } = store.scene.nodes[n.id];
+    expect(calls).toContainEqual(['moveTo', x + 0.5 * w, y]);
+    expect(calls).toContainEqual(['lineTo', x + w, y + h]);
+    expect(calls).toContainEqual(['lineTo', x, y + h]);
+  });
+});

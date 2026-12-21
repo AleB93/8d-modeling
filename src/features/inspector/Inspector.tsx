@@ -6,6 +6,7 @@ import type { NodeKind, SEdge, SNode } from '../../shared/model/types';
 import { Icon } from '../../shared/ui/icons';
 import { fmt } from '../../shared/ui/format';
 import { pageLayers, pageOfLayer } from '../../shared/model/pages';
+import { canHaveShape } from '../../shared/model/shapes';
 
 function Swatches(props: { value?: string; set: (c: string) => void }) {
   return (
@@ -63,6 +64,17 @@ export function Inspector(props: { ver: () => number; simOn: () => boolean; stat
                     });
                   }}>
                     <For each={(['service', 'database', 'queue', 'cache', 'lb', 'client'] as NodeKind[])}>{(k) => <option value={k}>{KINDS[k].name}</option>}</For>
+                  </select>
+                </label>
+              </Show>
+              <Show when={canHaveShape(n().kind) && store.scene.shapes?.length}>
+                <label>Shape
+                  <select value={n().shape ?? ''} onChange={(e) => {
+                    const v = e.currentTarget.value;
+                    store.update((s) => { const m = s.nodes[n().id]; if (v) m.shape = v; else delete m.shape; });
+                  }}>
+                    <option value="">{KINDS[n().kind].name} (default)</option>
+                    <For each={store.scene.shapes}>{(d) => <option value={d.id}>{d.name}</option>}</For>
                   </select>
                 </label>
               </Show>

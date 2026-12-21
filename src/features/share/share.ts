@@ -1,7 +1,7 @@
 import { decode, encode } from '@ab19993/zip-string';
 import type { View2D } from '../design/DesignCanvas';
 import { decodeScene, validateScene } from '../persistence/persist';
-import { Journey, KINDS, Layer, Page, Scene, SEdge, SNode, Stop } from '../../shared/model/types';
+import { Journey, KINDS, Layer, Page, Scene, SEdge, ShapeDef, SNode, Stop } from '../../shared/model/types';
 import { SHARE_DICT } from './shareDict';
 
 // Share links, no server: everything lives in the URL fragment.
@@ -34,7 +34,7 @@ export interface Shared {
 type CNode = Pick<SNode, 'id' | 'kind' | 'x' | 'y' | 'layer'> & Partial<SNode>;
 type CEdge = Pick<SEdge, 'id' | 'from' | 'to'> & Partial<SEdge>;
 type CLayer = Pick<Layer, 'id' | 'name'> & Partial<Layer>;
-interface Payload { v: 2; nodes: CNode[]; edges: CEdge[]; layers: CLayer[]; pages?: Page[]; stops: Stop[]; journeys?: Journey[]; view?: ShareView }
+interface Payload { v: 2; nodes: CNode[]; edges: CEdge[]; layers: CLayer[]; pages?: Page[]; stops: Stop[]; journeys?: Journey[]; shapes?: ShapeDef[]; view?: ShareView }
 
 const NODE_DEFAULT_KEYS = ['w', 'h', 'height', 'color', 'capacity', 'latency'] as const;
 const EDGE_DEFAULTS = { label: '', dashed: false, mult: 1, flow: true } as const;
@@ -58,6 +58,7 @@ function unpackNode(c: CNode): SNode {
     capacity: c.capacity ?? d.capacity, latency: c.latency ?? d.latency,
   };
   if (c.down) n.down = true;
+  if (c.shape) n.shape = c.shape;
   return n;
 }
 
@@ -101,6 +102,7 @@ export function encodeShare(scene: Scene, view?: ShareView): string {
       ...j, steps: j.steps.map((st) => ({ edge: st.edge, ...(st.back ? { back: true } : {}), ...(st.note ? { note: st.note } : {}) })),
     }));
   }
+  if (scene.shapes?.length) p.shapes = scene.shapes;
   if (view) p.view = packView(view);
   return 'z=' + encode(p, { dictionary: SHARE_DICT });
 }
@@ -123,6 +125,7 @@ export async function decodeShare(hash: string): Promise<Shared | null> {
     ...(p.pages ? { pages: p.pages } : {}),
     stops: p.stops ?? [],
     journeys: p.journeys ?? [],
+    ...(p.shapes ? { shapes: p.shapes } : {}),
   });
   return { scene, view: p.view };
 }
