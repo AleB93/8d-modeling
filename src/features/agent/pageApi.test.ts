@@ -93,3 +93,16 @@ describe('installPageApi', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('installPageApi: console notice', () => {
+  it('tells agents reading the console how to drive the app, once per install', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    installPageApi(async () => [], 'https://example.test/llms.txt', {});
+    expect(info).toHaveBeenCalledTimes(1);
+    const msg = String(info.mock.calls[0][0]);
+    expect(msg).toContain('window.modeling8d');
+    expect(msg).toContain('await modeling8d.help()');
+    expect(msg).toContain('https://example.test/llms.txt');
+    info.mockRestore();
+  });
+});

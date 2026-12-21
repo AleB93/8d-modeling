@@ -77,5 +77,6 @@ export function createPageApi(loadTools: () => Promise<ToolDef[]>, docs: string)
 export function installPageApi(loadTools: () => Promise<ToolDef[]>, docs: string, target: object = window): PageApi {
   const api = createPageApi(loadTools, docs);
   Object.defineProperty(target, 'modeling8d', { value: api, configurable: true });
+  console.info(`8D modeling: AI agents can edit this diagram through window.modeling8d (run await modeling8d.help() for every tool). Guide: ${docs}`);
   return api;
 }

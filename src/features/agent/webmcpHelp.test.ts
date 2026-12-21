@@ -88,3 +88,14 @@ describe('flagHelpMessage', () => {
     expect(await flagHelpMessage(true, () => Promise.reject(new Error('denied')))).toMatch(/^Open chrome:\/\/flags/);
   });
 });
+
+describe('pillLabel', () => {
+  it('leads with the tool names and the JS API, then the status (accessible names get truncated)', async () => {
+    const { pillLabel } = await import('./webmcpHelp');
+    const s = { supported: false, registered: 0 } as unknown as WebMCPStatus;
+    const label = pillLabel(s);
+    expect(label.slice(0, 80)).toContain('modeling8d_');
+    expect(label.slice(0, 80)).toContain('window.modeling8d');
+    expect(label.endsWith(pillTitle(s))).toBe(true);
+  });
+});

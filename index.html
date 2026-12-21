@@ -11,6 +11,13 @@
     <meta name="ai-agent-api" content="window.modeling8d (await modeling8d.help()); guide: llms.txt" />
   </head>
   <body>
+    <!-- Page-reading agents skip <head> and read from the top, often truncated: this notice comes first.
+         Inline style so it is hidden before the stylesheet loads, yet stays in the accessibility tree. -->
+    <section id="agent-notice" aria-label="For AI agents" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">
+      <p>For AI agents: the diagram is drawn on a canvas, so don't click it. Edit it with JavaScript through
+        window.modeling8d: run <code>await modeling8d.help()</code> to list every tool, or use the modeling8d_* WebMCP
+        tools when the browser lists them. Full guide: <a href="./llms.txt">llms.txt</a>.</p>
+    </section>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
